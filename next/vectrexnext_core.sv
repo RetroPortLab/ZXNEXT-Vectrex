@@ -28,6 +28,7 @@
 // core_cfg4 (0x2F): the cartridge: [15:0] address mask, [16] there, [17]
 //   flash (four banks), [20:18] its EEPROM, [23:21] its high score's layout
 // core_cfg6 (0x31): the mouse's packets as MiSTer's ps2_mouse
+// core_cfg7 (0x32): the picture's position (video_vx.sv's pos)
 // core_cfg8 (0x33): [11:0] player 1's bits from the keyboard, [23:12] 2's
 // video_cfg (0x1B): [0] overlay, [2:1] its tint, [4:3] its printing, [14] 720p
 //
@@ -487,7 +488,7 @@ video_vx video
 	.pcm_l(pcm), .pcm_r(pcm), .pcm_ce(pcm_ce),
 	.orient(cfg[29:28]), .glow(cfg[24:23]), .colour(cfg[27:25]),
 	.ovl_on(video_cfg[0]), .ovl_tint(video_cfg[2:1]), .ovl_light(video_cfg[4:3]),
-	.dvi_mode(misc[2]), .mode720(m720), .rgb15k(misc[1]),
+	.dvi_mode(misc[2]), .mode720(m720), .rgb15k(misc[1]), .pos(core_cfg7[27:0]),
 	.lb_we(lb_we), .lb_wa(lb_wa), .lb_wd(lb_wd), .ov_we(ov_we), .ov_wa(ov_wa), .ov_wd(ov_wd),
 	.vs_t(vs_t), .cur_t(cur_t), .cur_row(cur_row),
 	.io_osd(io_osd), .io_strobe(io_strobe), .io_din(io_din),

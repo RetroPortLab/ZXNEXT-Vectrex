@@ -4,7 +4,7 @@ The GCE Vectrex, the console with its own vector screen, for the ZX Spectrum Nex
 
 ## What's new
 
-- 0.2: a picture of the Vectrex on the Next's cores screen.
+- 0.3: the picture can be moved, on HDMI and on 15 kHz RGB. A picture of the Vectrex on the Next's cores screen.
 - 0.1: the first version. Not yet tested on a Next.
 
 ## Installing
@@ -74,7 +74,7 @@ Holding the Next's Reset button for 2 seconds returns to the Next.
 - **Reset the console**: starts the game again.
 - **Machine**: the BIOS revision; fast boot (skips the start-up screen); VecVoice speech on controller port 2, and its level; saving by itself, or now; and whether the game pauses while the menu is open.
 - **Controls** and **Keyboard**: see above.
-- **Picture**: HDMI as 720p (the default) or 480p; the VGA connector (31 kHz or 15 kHz RGB); and the picture turned left or right, for a screen stood on its side. In 15 kHz RGB the HDMI picture is black, with sound.
+- **Picture**: HDMI as 720p (the default) or 480p; the VGA connector (31 kHz or 15 kHz RGB); and the picture turned left or right, for a screen stood on its side. The picture's position, -50 to +50 each way: HDMI (and 31 kHz VGA) left-right and up-down, and 15 kHz RGB left-right and up-down; Enter puts it back in the middle. In 15 kHz RGB the HDMI picture is black, with sound.
 - **Tube**: brightness; the beam cut-off (which faint lines still show); the glow round the lines; how long moving lines leave a trail; and the tube's colour.
 - **Overlay**: which one, on or off, how strongly it tints, and how bright its printing is.
 - **Sound**: a low-pass filter; HDMI audio on or off.

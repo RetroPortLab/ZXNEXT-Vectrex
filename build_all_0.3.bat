@@ -6,7 +6,7 @@ rem \machines\vectrex (made if missing, with its core.cfg and core.nxi), and
 rem makes \vectrex for the cartridges, the BIOS and
 rem the overlays.
 rem The version is in VERSION (one line); this file is named for it
-rem (build_all_0.2.bat now) and is renamed with every one.
+rem (build_all_0.3.bat now) and is renamed with every one.
 rem It also makes the release: release\ZXNEXT-Vectrex v<version>\ (the files
 rem as they go on the SD card) and release\ZXNEXT-Vectrex v<version>.zip.
 rem Vivado's output goes to vivado\build\vivado.log too.

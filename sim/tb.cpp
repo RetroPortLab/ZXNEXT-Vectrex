@@ -23,6 +23,8 @@ int main(int c,char**v){
 	double end=atof(v[4]);uint32_t cfg=strtoul(v[5],0,16);
 	S(vc)=strtoul(v[6],0,16);S(ms)=strtoul(v[7],0,16);double every=atof(v[9]);
 	struct K{double t;uint32_t b;};std::vector<K>ks;for(int i=10;i<c;i++){double a;unsigned b;sscanf(v[i],"%lf:%x",&a,&b);ks.push_back({a,b});}
+	if(getenv("POS")){int p[4]={0};sscanf(getenv("POS"),"%d,%d,%d,%d",p,p+1,p+2,p+3);uint32_t w=0;for(int i=0;i<4;i++)w|=(uint32_t)(p[i]&127)<<(7*i);S(c7)=w;}
+	bool cvga=getenv("VGA")!=0,ph_=0,pv_=0;std::vector<uint8_t>vi;int vx=0,vy=-1,vn=0;double nextv=0;
 	S(c1)=cfg&~1u|2;S(c4)=c4;S(c2)=0x00001243;
 	t->joy_pins=63;t->buttons_n=7;t->reset=1;t->sd_miso=1;
 	double tv=0,pv=((S(vc)&0x4000)&&!(S(ms)&2))?1000/74.25:1000/27.0; double tm=0;const double hm=1000/192.0; long n=0;
@@ -50,7 +52,13 @@ int main(int c,char**v){
 			if(de&&cap){uint32_t p=r->simtop__DOT__prgb;img.push_back(p>>16);img.push_back(p>>8);img.push_back(p);w++;}
 			if(!de&&pde){if(w){maxw=w;lines++;}w=0;}
 			pde=de;pvs=vs;
+			if(cvga){bool hh=r->simtop__DOT__vh,vv=r->simtop__DOT__vv;           // the connector's raster, from its syncs
+				if(hh&&!ph_){vy++;vx=0;if(vv&&!pv_){
+					if(vi.size()&&ms>=nextv){char fn[200];sprintf(fn,"%s_vga_%04d.ppm",v[8],(int)ms);FILE*f=fopen(fn,"wb");fprintf(f,"P6 858 %d 255\n",vy);fwrite(vi.data(),1,858L*vy*3,f);fclose(f);printf("%s lines %d\n",fn,vy);nextv=ms+every;}
+					vy=0;vi.assign(858*400*3,0);} pv_=vv;}
+				if(vi.size()&&vy<400&&vx<858){uint32_t p=r->simtop__DOT__vrgb;uint8_t*q=&vi[(vy*858+vx)*3];q[0]=p>>16;q[1]=p>>8;q[2]=p;}
+				vx++;ph_=hh;}
 		}
 	}
-	printf("end: status %08x frames %u\n",S(st1),S(st2));
+	printf("end: status %08x frames %u, syncs moved %u\n",S(st1),S(st2),r->simtop__DOT__vbad);
 	return 0;}

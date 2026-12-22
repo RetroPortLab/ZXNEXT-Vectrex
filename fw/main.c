@@ -49,6 +49,8 @@ enum { J_NONE, J_B1, J_B2, J_B3, J_B4, J_HALF, J_PAUSE, J_RESET, JOBS };
 static const uint8_t job_default[8] = { J_B4, J_B2, J_NONE, J_HALF, J_B1, J_B3, J_NONE, J_NONE };
 static uint8_t job[8] = { J_B4, J_B2, J_NONE, J_HALF, J_B1, J_B3, J_NONE, J_NONE };
 static uint8_t hdmi720 = 1;      // a new install starts at 720p
+// the picture's position, -50..+50 each, kept as 0..100 (50: the middle; NEXT7800's)
+static uint8_t pos[4] = { 50, 50, 50, 50 };   // HDMI left-right, up-down, RGB left-right, up-down
 static uint8_t vga_mode;         // VGA connector: 0 as the Next is set up, 1 31 kHz, 2 15 kHz RGB
 static int8_t  next_rgb = -1;    // the Next's config.ini: 1 scandoubler=0 (RGB), 0 VGA, -1 not found
 static uint8_t lowpass;          // 0 off, 1 light, 2 strong
@@ -70,6 +72,7 @@ static const struct { const char *key; uint8_t *v; uint8_t max; } cfg_num[] = {
 	{ "job_x", &job[4], JOBS - 1 }, { "job_a", &job[5], JOBS - 1 }, { "job_start", &job[6], JOBS - 1 }, { "job_mode", &job[7], JOBS - 1 },
 	{ "brightness", &bright, 3 }, { "beam_threshold", &dark, 3 }, { "trails", &trails, 3 }, { "glow", &glow, 3 }, { "colour", &colour, 6 }, { "turned", &turn, 2 },
 	{ "overlay", &ovl_on, 1 }, { "overlay_tint", &ovl_tint, 3 }, { "overlay_printing", &ovl_light, 3 },
+	{ "hdmi_left_right", &pos[0], 100 }, { "hdmi_up_down", &pos[1], 100 }, { "rgb_left_right", &pos[2], 100 }, { "rgb_up_down", &pos[3], 100 },
 	{ "lowpass", &lowpass, 2 }, { "hdmi_audio", &hdmi_audio, 1 }, { "autoload", &autoload, 1 },
 };
 #define CFG_NUMS (sizeof(cfg_num) / sizeof(cfg_num[0]))
@@ -155,6 +158,9 @@ static void set_video(void)
 {
 	VIDEO = (ovl_on && ovl_path[0] ? 1u : 0) | ((uint32_t)ovl_tint << 1) | ((uint32_t)ovl_light << 3) | ((uint32_t)hdmi720 << 14);
 	MISC  = (hdmi_audio ? 0 : MISC_DVI) | (vga_rgb() ? MISC_RGB15K : 0);
+	uint32_t p = 0;
+	for (int i = 0; i < 4; i++) p |= (uint32_t)((pos[i] - 50) & 0x7F) << (i * 7);
+	POS_CFG = p;
 }
 
 static int joyoff_set;           // the pads kept from the game, as core_write last wrote it
@@ -588,7 +594,7 @@ static int kidx(int a) { return kwho * 8 + a; }
 enum { MI_CART, MI_NONE, MI_RESET, MI_MACH, MI_CTRL, MI_KEYS, MI_VIDEO, MI_TUBE, MI_OVL, MI_SOUND, MI_AUTO, MI_EXIT, MAIN_ITEMS };
 enum { HI_BIOS, HI_FAST, HI_VOICE, HI_VLEVEL, HI_AUTOSAVE, HI_SAVE, HI_PAUSE, HI_BACK, MACH_ITEMS };
 enum { CI_MDPAD, CI_SWAP, CI_EASE, CI_MOUSE, CI_JOB0, CI_DEFAULT = CI_JOB0 + 7, CI_BACK, CTRL_ITEMS };
-enum { VI_HDMI, VI_VGA, VI_TURN, VI_BACK, VIDEO_ITEMS };
+enum { VI_HDMI, VI_VGA, VI_TURN, VI_HX, VI_HY, VI_RX, VI_RY, VI_BACK, VIDEO_ITEMS };
 enum { TI_BRIGHT, TI_DARK, TI_GLOW, TI_TRAILS, TI_COLOUR, TI_BACK, TUBE_ITEMS };
 enum { OI_FILE, OI_ON, OI_TINT, OI_LIGHT, OI_BACK, OVL_ITEMS };
 enum { SI_LOWPASS, SI_AUDIO, SI_BACK, SOUND_ITEMS };
@@ -760,18 +766,28 @@ static void draw_menu(void)
 	}
 	else if (menu_mode == M_VIDEO) {
 		int rgb = vga_rgb();
-		line_t l[] = {
+		static const char *const pos_lbl[4] = { "HDMI left-right", "HDMI up-down", "RGB left-right", "RGB up-down" };
+		char pv[4][6];
+		line_t l[VI_BACK] = {
 			{ IC_VIDEO, "HDMI video", rgb ? "black (VGA is RGB)" : hdmi720 ? "720p (VGA off)" : "480p" },
 			{ IC_VIDEO, "VGA", vga_mode == 1 ? "31 kHz" : vga_mode == 2 ? "15 kHz RGB" : rgb ? "as Next: RGB" : "as Next: 31 kHz" },
 			{ IC_VIDEO, "Picture", tu_names[turn] } };
+		for (int i = 0; i < 4; i++) {
+			int p = pos[i] - 50;
+			snprintf_(pv[i], sizeof(pv[i]), p > 0 ? "+%d" : "%d", p);
+			l[VI_HX + i].icon = IC_VIDEO; l[VI_HX + i].label = pos_lbl[i]; l[VI_HX + i].value = pv[i];
+		}
 		static uint32_t t0, f0, rate;                 // the game's redraws a second
 		uint32_t t = millis(), f = CORE_STAT2 & 0xFF;
 		if (t - t0 >= 1000) { rate = t - t0 < 3000 ? (((f - f0) & 0xFF) * 1000 + (t - t0) / 2) / (t - t0) : 0; t0 = t; f0 = f; }
 		draw_title("Picture");
-		draw_lines(l, VI_BACK, 1 << VI_VGA | 1 << VI_TURN);
-		dim_line(6, " Turned: for a screen stood on");
-		dim_line(7, " its side, a bigger picture");
-		if (rate && !pause_menu) { snprintf_(v, sizeof(v), " The game redraws %u times a second", (unsigned)rate); dim_line(9, v); }
+		draw_lines(l, VI_BACK, 1 << VI_VGA | 1 << VI_TURN | 1 << VI_RY);
+		for (int i = 0; i < 4; i++)                   // (the ones not in use now)
+			if ((i >= 2) != rgb && menu_sel != VI_HX + i) osd_style(1 + VI_HX + i, ST_DIM);
+		if (menu_sel >= VI_HX && menu_sel <= VI_RY) draw_footer("\x1e \x1f move   Enter middle", 0);
+		dim_line(10, " Turned: for a screen stood on");
+		dim_line(11, " its side, a bigger picture");
+		if (rate && !pause_menu) { snprintf_(v, sizeof(v), " The game redraws %u times a second", (unsigned)rate); dim_line(13, v); }
 	}
 	else if (menu_mode == M_TUBE) {
 		line_t l[] = {
@@ -1009,6 +1025,10 @@ static __attribute__((noinline)) void menu_key(int k)
 		case VI_HDMI: if (!vga_rgb()) hdmi720 = !hdmi720; break;
 		case VI_VGA:  turn_by(&vga_mode, 3, k); break;
 		case VI_TURN: turn_by(&turn, 3, k); break;
+		case VI_HX: case VI_HY: case VI_RX: case VI_RY: {
+			uint8_t *q = &pos[menu_sel - VI_HX];
+			if (go) *q = 50; else if (k == MK_LEFT) { if (*q) (*q)--; } else if (*q < 100) (*q)++;
+			break; }
 		}
 		break;
 	case M_TUBE:
@@ -1055,8 +1075,8 @@ static void joy_menu_poll(void)
 	if (pressed & 0x10) input_menu_push(MK_ENTER);
 	if (pressed & 0x20) input_menu_push(MK_ESC);
 	if (pressed & 0x0F) t_next = now + 400;
-	else if ((j & 0x0C) && (int32_t)(now - t_next) >= 0) {
-		input_menu_push((j & 0x08) ? MK_UP : MK_DOWN);
+	else if (((j & 0x0C) || ((j & 3) && menu_mode == M_VIDEO && menu_sel >= VI_HX && menu_sel <= VI_RY)) && (int32_t)(now - t_next) >= 0) {
+		input_menu_push((j & 0x08) ? MK_UP : (j & 0x04) ? MK_DOWN : (j & 0x02) ? MK_LEFT : MK_RIGHT);
 		t_next = now + 80;
 	}
 }

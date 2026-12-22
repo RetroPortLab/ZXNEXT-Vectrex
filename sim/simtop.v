@@ -28,5 +28,14 @@ module simtop(input clk_sys, input clk_mem, input clk_vid, input reset, input [5
 	always @(posedge clk_mem) begin if (core.mem.d_eof && (core.mem.lv || core.mem.free == 0)) merged <= merged + 1; if (core.mem.vs_e && core.mem.lv) shown <= shown + 1; end
 	wire [7:0] dpost /*verilator public_flat_rd*/ = core.post_code;
 	wire [31:0] dst /*verilator public_flat_rd*/ = core.core_status;
+	// the VGA connector's 15 kHz signal, and (pos 0) that it is as the picture's own timing
+	wire [23:0] vrgb /*verilator public_flat_rd*/ = {r, g, b};
+	reg vh /*verilator public_flat_rd*/ = 0, vv /*verilator public_flat_rd*/ = 0;
+	reg [31:0] vbad /*verilator public_flat_rd*/ = 0;
+	always @(posedge clk_vid) begin
+		vh <= core.video.hsx_d[5]; vv <= core.video.vsx_d[5];
+		if (core.video.m15 && (core.video.hsx_d[5] != hsv || core.video.vsx_d[5] != pvs || (core.video.blx_d[5] && pde))) vbad <= vbad + 1;
+	end
+	wire hsv = core.video.hs2;
 	wire pe /*verilator public_flat_rd*/ = core.video.m15 ? core.video.pe15 : 1'b1;
 endmodule

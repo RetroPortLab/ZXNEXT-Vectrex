@@ -15,13 +15,14 @@ module host_soc #(parameter RAM_WORDS=0, MS_DIV=0, UART_DIV=0, STACK=0)(
 	reg [31:0] c3 /*verilator public_flat_rw*/ = 0;
 	reg [31:0] c4 /*verilator public_flat_rw*/ = 0;
 	reg [31:0] c6 /*verilator public_flat_rw*/ = 0;
+	reg [31:0] c7 /*verilator public_flat_rw*/ = 0;
 	reg [31:0] c8 /*verilator public_flat_rw*/ = 0;
 	reg [15:0] vc /*verilator public_flat_rw*/ = 16'h4000;
 	reg  [7:0] ms /*verilator public_flat_rw*/ = 0;
 	wire [31:0] st1 /*verilator public_flat_rd*/ = core_status;
 	wire [31:0] st2 /*verilator public_flat_rd*/ = core_status2;
 	wire [31:0] st3 /*verilator public_flat_rd*/ = core_status3;
-	assign core_cfg=c1, core_cfg2=c2, core_cfg3=c3, core_cfg4=c4, core_cfg6=c6, core_cfg8=c8, core_cfg5=0, core_cfg7=0;
+	assign core_cfg=c1, core_cfg2=c2, core_cfg3=c3, core_cfg4=c4, core_cfg6=c6, core_cfg8=c8, core_cfg5=0, core_cfg7=c7;
 	assign video_cfg=vc, misc=ms, dl_req_t=0, dl_rd=0, dl_addr=0, dl_data=0, key=0, blk_ack=0;
 	assign sd_cs_n=1, sd_card=0, sd_flash=0, sd_sclk=0, sd_mosi=1, ps2_clk_low=0, ps2_dat_low=0, uart_tx=1;
 endmodule

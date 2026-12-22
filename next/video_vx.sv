@@ -37,6 +37,10 @@ module video_vx
 	input  wire        dvi_mode,
 	input  wire        mode720,
 	input  wire        rgb15k,
+	// (0.3) the picture's position, -50..+50 each (two's complement, NEXT7800's):
+	// [6:0] HDMI / 31 kHz VGA left-right, [13:7] up-down, [20:14] 15 kHz RGB
+	// left-right, [27:21] up-down (+ right, + down)
+	input  wire [27:0] pos,
 
 	// the frame's rows, from vx_mem (clk_mem)
 	input  wire        lb_we,
@@ -114,10 +118,37 @@ always @(posedge clk_vid) begin
 	end
 end
 
+// (0.3) HDMI's position: the picture runs on counters of its own, as long as
+// the output's and so many pixels and lines behind (or ahead of) them: three
+// a step at 720p, two at 480p.  Everything below follows these, the line
+// buffers' fetching too; the menu stays where it is.  What comes round the
+// frame's end is left out (pv_ok).
+reg  [27:0] pos_s = 0, pos_r = 0;
+reg signed [8:0]  dx = 0, dy = 0;
+reg  [10:0] hx0 = 0;                    // the output's place just before the picture's first
+reg   [9:0] vy0 = 0, vlo = 0, vhi = 0;
+wire signed [8:0]  px = {{2{pos_r[6]}}, pos_r[6:0]}, py = {{2{pos_r[13]}}, pos_r[13:7]};
+wire signed [11:0] ty_w = dx > 0 ? 12'(dy) : 12'(dy) - 12'sd1;
+always @(posedge clk_vid) begin
+	pos_s <= pos; pos_r <= pos_s;
+	dx <= m720 ? px + (px <<< 1) : px <<< 1;
+	dy <= m720 ? py + (py <<< 1) : py <<< 1;
+	hx0 <= dx > 0 ? 11'(12'(dx) - 12'sd1) : 11'(12'(dx) + $signed({1'b0, H_TOT}) - 12'sd1);
+	vy0 <= ty_w < 0 ? 10'(ty_w + $signed({2'b00, V_TOT})) : 10'(ty_w);
+	vlo <= dy > 0 ? 10'(dy) : 10'd0;
+	vhi <= dy < 0 ? 10'($signed({2'b00, V_ACT}) + 12'(dy)) : V_ACT;
+end
+reg [10:0] hp_h = 0;
+reg  [9:0] hp_v = 0;
+always @(posedge clk_vid)
+	if (h == hx0 && v == vy0) begin hp_h <= 0; hp_v <= 0; end
+	else if (hp_h >= H_TOT - 1'd1) begin hp_h <= 0; hp_v <= (hp_v >= V_TOT - 1'd1) ? 10'd0 : hp_v + 1'd1; end
+	else hp_h <= hp_h + 1'd1;
+
 // the picture's own timing: one or the other
 assign      pe  = m15 ? pe15 : 1'b1;
-wire [10:0] ph  = m15 ? {1'b0, h15} : h;
-wire  [9:0] pv  = m15 ? v15 : v;
+wire [10:0] ph  = m15 ? {1'b0, h15} : hp_h;
+wire  [9:0] pv  = m15 ? v15 : hp_v;
 wire [10:0] PHT = m15 ? 11'd858 : H_TOT;
 wire  [9:0] PVT = m15 ? 10'd262 : V_TOT;
 wire  [9:0] PVA = m15 ? 10'd240 : V_ACT;
@@ -440,8 +471,10 @@ end
 
 // ------------------------------------------------------------------ syncs
 reg         de1 = 0, hs1 = 0, vs1 = 0;       // the HDMI timing
+reg         pv_ok = 0;
 reg         deq15 = 0, hsq15 = 0, vsq15 = 0;
 always @(posedge clk_vid) begin
+	pv_ok <= v >= vlo && v < vhi;
 	de1 <= (h < H_ACT) && (v < V_ACT);
 	hs1 <= (h >= H_SS) && (h < H_SE);
 	// (CEA-861: the vsync edges coincide with an hsync's leading edge)
@@ -456,7 +489,7 @@ end
 reg  [23:0] rgb_o = 0;
 reg         de_o = 0, hs_o = 0, vs_o = 0, de2_ = 0, hs2_ = 0, vs2_ = 0;
 always @(posedge clk_vid) begin
-	rgb_o <= (m15 ? deq15 : de1) ? pix : 24'd0;
+	rgb_o <= (m15 ? deq15 : de1 & pv_ok) ? pix : 24'd0;
 	de_o  <= m15 ? deq15 : de1;
 	hs_o  <= m15 ? hsq15 : hs1;
 	vs_o  <= m15 ? vsq15 : vs1;
@@ -486,13 +519,50 @@ osd osd
 	.osd_status()
 );
 
+// (0.3) 15 kHz RGB's position: the connector's syncs come earlier (picture
+// right, down) or later (left, up), two pixels (four clocks, NEXT7800's) or
+// one line a step; the picture and the menu, which counts by the syncs above,
+// stay as they are.  The line is black in the sync and its back porch (a TV
+// takes its black level there), and so is what comes round the frame's end.
+reg   [9:0] hs0 = 10'd739, vs0 = 10'd244;
+reg         vs0_w = 0, dn15 = 0;       // the sync is in the next frame's lines; moved down
+wire signed [10:0] rx = {{4{pos_r[20]}}, pos_r[20:14]}, ry = {{4{pos_r[27]}}, pos_r[27:21]};
+reg   [5:0] hsc = 0;
+reg   [6:0] hbc = 0;
+reg   [1:0] vsc = 0;
+reg   [4:0] vbc = 0;
+reg         hsx = 0, vsx = 0, hbx = 0, vbx = 0, vrx = 0;
+reg   [5:1] hsx_d = 0, vsx_d = 0, blx_d = 0;       // as long as the picture takes from deq15 to rgb2
+always @(posedge clk_vid) begin
+	hs0   <= 10'(11'sd739 - (rx <<< 1));
+	vs0   <= ry < -11'sd17 ? 10'(-11'sd18 - ry) : 10'(11'sd244 - ry);
+	vs0_w <= ry < -11'sd17;
+	dn15  <= ry > 0;
+	if (pe15) begin
+		if (h15 == hs0) begin
+			hsx <= 1; hsc <= 6'd61; hbx <= 1; hbc <= 7'd118;
+			if (v15 == vs0) begin vsx <= 1; vsc <= 2'd2; vbx <= 1; vbc <= 5'd16; end
+			else begin
+				if (vsc != 0) vsc <= vsc - 1'd1; else vsx <= 0;
+				if (vbc != 0) vbc <= vbc - 1'd1; else vbx <= 0;
+			end
+		end
+		else begin
+			if (hsc != 0) hsc <= hsc - 1'd1; else hsx <= 0;
+			if (hbc != 0) hbc <= hbc - 1'd1; else hbx <= 0;
+		end
+		vrx <= vs0_w ? v15 <= vs0 : dn15 & (v15 > vs0);
+	end
+	hsx_d <= {hsx_d[4:1], hsx}; vsx_d <= {vsx_d[4:1], vsx}; blx_d <= {blx_d[4:1], hbx | vbx | vrx};
+end
+
 // VGA: the 480p signal, syncs negative; or 15 kHz RGB with composite sync
 // on HSYNC (inverted in the vsync, so its serrations keep the line timing)
 // and VSYNC high, as the Next does in RGB mode.  In 720p mode the VGA
 // connector is off (the Next's VGA DAC path is made for clocks around 27 MHz).
 always @(posedge clk_vid) begin
-	{vga_r, vga_g, vga_b} <= (de2 && !m720) ? rgb2 : 24'd0;
-	vga_hs <= m720 ? 1'b1 : sel15 ? ~(hs2 ^ vs2) : ~hs2;
+	{vga_r, vga_g, vga_b} <= (de2 && !m720 && !(sel15 && blx_d[5])) ? rgb2 : 24'd0;
+	vga_hs <= m720 ? 1'b1 : sel15 ? ~(hsx_d[5] ^ vsx_d[5]) : ~hs2;
 	vga_vs <= (m720 | sel15) ? 1'b1 : ~vs2;
 end
 
