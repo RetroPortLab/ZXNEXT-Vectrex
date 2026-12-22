@@ -4,12 +4,13 @@ The GCE Vectrex, the console with its own vector screen, for the ZX Spectrum Nex
 
 ## What's new
 
+- 0.2: a picture of the Vectrex on the Next's cores screen.
 - 0.1: the first version. Not yet tested on a Next.
 
 ## Installing
 
 Copy the zip's folders to the root of your Next's SD card:
-- `machines/vectrex/` holds the core (`core3.bit`, `core.cfg`, and `core.nxi` when there is one).
+- `machines/vectrex/` holds the core (`core3.bit`, `core.cfg` and `core.nxi`).
 - `vectrex/` is for the BIOS, your cartridges and the overlays.
 
 Then choose **Vectrex** from the Next's cores menu.
@@ -85,3 +86,4 @@ Holding the Next's Reset button for 2 seconds returns to the Next.
 - The Vectrex: MiSTer's core, by Dar (darfpga), Sorgelig, Alan Steremberg (alanswx) and Videodr0me. GPL.
 - 6809: Greg Miller. 6522: Gideon Zweijtzer. AY sound: JT49 by Jose Tejada. SP0256 speech: Dar, after Joseph Zbiciak and Tim Lindner's work.
 - The overlay file format and the lists of games that save: Videodr0me.
+- Photo of the Vectrex on the cores screen: Evan-Amos (Wikimedia Commons).
