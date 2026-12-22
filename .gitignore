@@ -1,0 +1,18 @@
+vivado/build/
+release/
+fw/build/
+_to_delete/
+local_sd/
+.Xil/
+*.jou
+*.log
+# BIOS images and games: never in the repository
+*.rom
+*.bin
+*.vec
+*.art
+sim/obj*/
+sim/vectrex_v.v
+sim/*.ppm
+sim/*.img
+sim/fw_?.hex
