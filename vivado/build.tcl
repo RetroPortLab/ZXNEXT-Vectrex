@@ -41,7 +41,7 @@ if {$newtxt ne $cfgtxt} {
 # for the SRAM (vx_cart.sv)
 set rtl $root/rtl
 # (expressions in port maps: VHDL-2008)
-read_vhdl -vhdl2008 [list $rtl/via6522.vhd $rtl/sp0256_al2_decoded.vhd $rtl/sp0256.vhd $rtl/vectrex_analog_frontend.vhd $rtl/vectrex.vhd]
+read_vhdl -vhdl2008 [list $rtl/via6522.vhd $rtl/sp0256_rom.vhd $rtl/sp0256.vhd $rtl/vectrex_analog_frontend.vhd $rtl/vectrex.vhd]
 # (mc6809is.v has declarations in unnamed blocks: SystemVerilog to Vivado)
 read_verilog -sv [list \
 	$rtl/vfb_control_pkg.sv $rtl/vectrex_save_catalog.sv \

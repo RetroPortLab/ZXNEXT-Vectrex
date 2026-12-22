@@ -6,10 +6,11 @@ local_sd/
 .Xil/
 *.jou
 *.log
-# BIOS images and games: never in the repository
+# BIOS and speech ROM images, games: never in the repository
 *.rom
 *.bin
 *.vec
+*.gam
 *.art
 sim/obj*/
 sim/vectrex_v.v

@@ -27,6 +27,7 @@
 //   address, [24] turned over: do it (core_status3 has the byte read)
 // core_cfg4 (0x2F): the cartridge: [15:0] address mask, [16] there, [17]
 //   flash (four banks), [20:18] its EEPROM, [23:21] its high score's layout
+// core_cfg5 (0x30): the speech ROM's bytes: [7:0] data, [19:8] address, [20] write
 // core_cfg6 (0x31): the mouse's packets as MiSTer's ps2_mouse
 // core_cfg7 (0x32): the picture's position (video_vx.sv's pos)
 // core_cfg8 (0x33): [11:0] player 1's bits from the keyboard, [23:12] 2's
@@ -192,9 +193,10 @@ next_keyb keyb (.clk(clk_sys), .row_n(keyb_row_n), .col_n(keyb_col_n), .matrix(k
 
 
 reg  [31:0] cfg = 0, cfg2 = 0, cfg3 = 0, cfg4 = 0, cfg6 = 0;
+reg  [20:0] cfg5 = 0;
 reg  [23:0] cfg8 = 0;
 always @(posedge clk_sys) begin
-	cfg <= core_cfg; cfg2 <= core_cfg2; cfg3 <= core_cfg3; cfg4 <= core_cfg4; cfg6 <= core_cfg6; cfg8 <= core_cfg8[23:0];
+	cfg <= core_cfg; cfg2 <= core_cfg2; cfg3 <= core_cfg3; cfg4 <= core_cfg4; cfg5 <= core_cfg5[20:0]; cfg6 <= core_cfg6; cfg8 <= core_cfg8[23:0];
 end
 
 wire md_en = cfg[11];
@@ -384,6 +386,9 @@ vectrex vectrex
 	.speaking     (),
 	.speech_mode  (cfg[6]),
 	.speech_level (cfg[5:4]),
+	.speech_rom_we   (cfg5[20]),
+	.speech_rom_addr (cfg5[19:8]),
+	.speech_rom_data (cfg5[7:0]),
 	.audio_out    (audio),
 	.up_1         (joy0[4]), .dn_1 (joy0[5] | ms_btn[1]), .lf_1 (joy0[6]), .rt_1 (joy0[7] | ms_btn[0]),
 	.pot_x_1      (px0), .pot_y_1 (py0),

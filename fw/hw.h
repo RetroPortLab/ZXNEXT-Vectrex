@@ -40,6 +40,7 @@
 #define KEY         REG(0x20)   // [9] pressed, [8] E0, [7:0] PS/2 set 2 code
 #define SRAM_RD     REG(0x2B)   // write: read the word at DL_ADDR; read: the word (the address steps)
 #define CORE_CFG2   REG(0x2D)   // a job for each pad button, 4 bits each: B C Z Y X A Start Mode
+#define CORE_CFG5   REG(0x30)   // the speech ROM's bytes: [7:0] data, [19:8] address, [20] write
 #define CORE_CFG6   REG(0x31)   // the mouse's packets (MiSTer's ps2_mouse)
 #define POS_CFG     REG(0x32)   // the picture's position, 7 bits each (two's complement): HDMI x, y, RGB x, y
 #define KBJOY       REG(0x33)   // the keyboard's controls (0.9): [11:0] player 1, [23:12] player 2, as core_cfg2's joystick bits

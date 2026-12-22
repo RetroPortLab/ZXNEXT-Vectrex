@@ -29,6 +29,7 @@ static char game[PATH_LEN];      // the cartridge (its path; empty: none, Mine S
 static char ovl_path[PATH_LEN];  // the overlay in the SRAM (empty: none)
 static uint8_t bios1;            // the BIOS: 0 revision 3, 1 revision 1
 static uint8_t fastboot = 1;     // past the start-up screen
+static uint8_t voice_ok;         // the speech ROM is in (/vectrex/sp0256.bin)
 static uint8_t voice, voice_lvl; // VecVoice on port 2; its level
 static uint8_t autosave = 1;
 static uint8_t pause_menu = 1;   // the game stands still while the menu is open
@@ -170,7 +171,7 @@ static void core_write(void)
 	c |= CC_LOWPASS(lowpass) | CC_VLEVEL(voice_lvl) | CC_DARK(dark) | CC_BRIGHT(bright) | CC_TRAILS(trails) |
 	     CC_GLOW(glow) | CC_COLOUR(colour) | CC_TURN(turn);
 	if (bios1)       c |= CC_BIOS1;
-	if (voice)       c |= CC_VOICE;
+	if (voice && voice_ok) c |= CC_VOICE;
 	if (ease)        c |= CC_EASE;
 	if (mouse)       c |= CC_MOUSE;
 	if (mdpad)       c |= CC_MDPAD;
@@ -237,8 +238,10 @@ static uint8_t sv_kind, sv_seen, sv_dirty;
 static uint32_t sv_t;            // when the game last changed it
 static uint32_t cart_cfg;        // core_cfg4, for the cartridge in
 
-static const char *save_name(char *b, int n)
+static const char *save_name(void)   // (only until the file is open)
 {
+	static char b[PATH_LEN];
+	const int n = sizeof(b);
 	strlcpy_(b, "/vectrex/saves/", n);
 	int l = strlen(b);
 	strlcat_(b, game[0] ? basename_(game) : "Mine Storm", n - 4);
@@ -260,12 +263,11 @@ static uint8_t score_io(int at, int wr, uint8_t v)
 static int save_now(void)
 {
 	FIL f; UINT n;
-	static char name[PATH_LEN];
 	int ok = 1;
 	sv_dirty = 0;
 	if (sv_kind == SV_NONE) return 1;
 	f_mkdir("/vectrex/saves");
-	if (f_open(&f, save_name(name, sizeof(name)), FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return 0;
+	if (f_open(&f, save_name(), FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return 0;
 	if (sv_kind == SV_SCORE) {
 		for (int i = 0; i < 12; i++) scratch[i] = score_io(i, 0, 0);
 		ok = f_write(&f, scratch, 12, &n) == FR_OK && n == 12;
@@ -286,8 +288,7 @@ static int save_now(void)
 static void save_load(void)
 {
 	FIL f; UINT n;
-	static char name[PATH_LEN];
-	int have = sv_kind != SV_NONE && f_open(&f, save_name(name, sizeof(name)), FA_READ) == FR_OK;
+	int have = sv_kind != SV_NONE && f_open(&f, save_name(), FA_READ) == FR_OK;
 	if (sv_kind == SV_CHIP) fill_sram(SRAM_CHIP, 128, 0xFFFF);      // (an empty chip)
 	if (have) {
 		uint32_t sz = f_size(&f);
@@ -389,6 +390,19 @@ static void bios_load(void)
 	bios_file("/vectrex/bios1.bin", 1);
 	if (!bios_file("/vectrex/bios3.bin", 0))
 		for (int i = 0; i < 4 && !bios_file(other[i], 0); i++) ;
+}
+
+// ---- VecVoice's speech ROM: /vectrex/sp0256.bin, 4 KB, expanded (rtl/sp0256.vhd)
+static void speech_load(void)
+{
+	FIL f; UINT n = 0, a = 0;
+	if (f_open(&f, "/vectrex/sp0256.bin", FA_READ) != FR_OK) return;
+	if (f_size(&f) == 4096)
+		while (a < 4096 && f_read(&f, scratch, 512, &n) == FR_OK && n)
+			for (UINT i = 0; i < n; i++) CORE_CFG5 = 1u << 20 | a++ << 8 | scratch[i];
+	CORE_CFG5 = 0;
+	f_close(&f);
+	voice_ok = a == 4096;
 }
 
 // ---- the console
@@ -546,7 +560,7 @@ static const char *drive_name(const char *n)
 static int ext_ok(const char *name) 
 {
 	if (want_art) return ext_is(name, ".art");
-	if (!strcasecmp(name, "bios1.bin") || !strcasecmp(name, "bios3.bin") || !strcasecmp(name, "bios.bin") || !strcasecmp(name, "vectrex.bin")) return 0;
+	if (!strcasecmp(name, "bios1.bin") || !strcasecmp(name, "bios3.bin") || !strcasecmp(name, "bios.bin") || !strcasecmp(name, "vectrex.bin") || !strcasecmp(name, "sp0256.bin")) return 0;
 	return ext_is(name, ".vec") || ext_is(name, ".bin") || ext_is(name, ".gam") || ext_is(name, ".rom");
 }
 
@@ -702,13 +716,14 @@ static void draw_menu(void)
 		line_t l[] = {
 			{ IC_KICK, "BIOS (at reset)", bios1 ? "revision 1" : "revision 3" },
 			{ IC_RESET, "Fast boot", onoff(fastboot) },
-			{ IC_AUDIO, "VecVoice on port 2", onoff(voice) },
+			{ IC_AUDIO, "VecVoice on port 2", voice_ok ? onoff(voice) : "no ROM" },
 			{ IC_AUDIO, "VecVoice level", vl_names[voice_lvl] },
 			{ IC_FLOPPY, "Save by itself", onoff(autosave) },
 			{ IC_FLOPPY, "Save now", 0 },
 			{ IC_MACHINE, "Pause with the menu", onoff(pause_menu) } };
 		draw_title("Machine");
 		draw_lines(l, HI_BACK, 1 << HI_FAST | 1 << HI_VLEVEL | 1 << HI_SAVE | 1 << HI_PAUSE);
+		if (menu_sel == HI_VOICE && !voice_ok) draw_footer("Needs /vectrex/sp0256.bin", 0);
 		if (menu_sel == HI_SAVE) draw_footer(status_msg[0] ? status_msg : sv_kind == SV_NONE ? "This game keeps no save" : "Enter: save to the card", 0);
 	}
 	else if (menu_mode == M_CTRL) {
@@ -996,7 +1011,7 @@ static __attribute__((noinline)) void menu_key(int k)
 		switch (menu_sel) {
 		case HI_BIOS:     if (bios_ok == 3) bios1 = !bios1; else strlcpy_(status_msg, "One BIOS only", sizeof(status_msg)); break;
 		case HI_FAST:     fastboot = !fastboot; break;
-		case HI_VOICE:    voice = !voice; break;
+		case HI_VOICE:    if (voice_ok) voice = !voice; break;
 		case HI_VLEVEL:   turn_by(&voice_lvl, 3, k); break;
 		case HI_AUTOSAVE: autosave = !autosave; break;
 		case HI_SAVE:     if (go && running && sv_kind != SV_NONE) strlcpy_(status_msg, save_now() ? "Saved" : "Can't write the save", sizeof(status_msg)); break;
@@ -1156,7 +1171,7 @@ int main(void)
 	set_video();
 	core_write();
 
-	if (sd_mounted) bios_load();
+	if (sd_mounted) { bios_load(); speech_load(); }
 	// (a card with no games yet starts with Mine Storm)
 	int ok = sd_mounted && autoload && (game[0] ? game_start(game) || (bios_ok && game_start(0)) : game_start(0));
 	if (!ok) menu_open();

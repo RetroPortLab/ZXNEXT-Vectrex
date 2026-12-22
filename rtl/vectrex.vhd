@@ -117,6 +117,9 @@ port
 
 	speech_mode  : in  std_logic;
 	speech_level : in  std_logic_vector(1 downto 0);
+	speech_rom_we    : in  std_logic := '0';            -- the speech ROM, from the SD card
+	speech_rom_addr  : in  std_logic_vector(11 downto 0) := (others => '0');
+	speech_rom_data  : in  std_logic_vector(7 downto 0) := (others => '0');
 	audio_out    : out signed(9 downto 0);
 
 	up_1    : in  std_logic;
@@ -889,6 +892,9 @@ port map
 	input_rdy      => sp0256_rdy,
 	allophone      => vectrex_serial_byte_out(5 downto 0),
 	trig_allophone => vectrex_serial_byte_rdy,
+	rom_we         => speech_rom_we,
+	rom_waddr      => speech_rom_addr,
+	rom_wdata      => speech_rom_data,
 
 	audio_out      => audio_speech
 );

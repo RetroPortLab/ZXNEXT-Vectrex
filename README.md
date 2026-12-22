@@ -4,6 +4,7 @@ The GCE Vectrex, the console with its own vector screen, for the ZX Spectrum Nex
 
 ## What's new
 
+- 0.4: VecVoice's speech ROM now comes from your SD card, like the BIOS. It is no longer in the download.
 - 0.3: the picture can be moved, on HDMI and on 15 kHz RGB. A picture of the Vectrex on the Next's cores screen.
 - 0.1: the first version. Not yet tested on a Next.
 
@@ -20,10 +21,13 @@ Then choose **Vectrex** from the Next's cores menu.
 | File | Where |
 |---|---|
 | The Vectrex's BIOS (8 KB) | `/vectrex/bios3.bin` (revision 3), and `/vectrex/bios1.bin` (revision 1) if you have it |
+| VecVoice's speech ROM (4 KB), only for VecVoice games | `/vectrex/sp0256.bin` |
 | Cartridges: `.vec`, `.bin`, `.gam`, `.rom` | `/vectrex`, or folders in it |
 | Screen overlays: MiSTer's Vectrex `.art` files | `/vectrex/overlays`, or beside the game with the same name |
 
-The BIOS is not in this download, and the core needs it to start. Mine Storm is built into it, so with no cartridge you get Mine Storm.
+No ROMs are in this download. The core needs the BIOS to start. Mine Storm is built into it, so with no cartridge you get Mine Storm.
+
+The speech ROM is the SP0256-AL2's in the expanded 4 KB form that MiSTer's Vectrex core uses, not the chip's own 2 KB. Without it everything else works, and VecVoice stays off.
 
 The core keeps its settings in `/vectrex/nextvectrex.cfg` and the games' saves in `/vectrex/saves`.
 

@@ -112,6 +112,11 @@ port
 	input_rdy      : out std_logic;
 	allophone      : in  std_logic_vector(5 downto 0);
 	trig_allophone : in  std_logic;
+
+	-- NEXTVectrex: the speech ROM, written by the firmware
+	rom_we         : in  std_logic := '0';
+	rom_waddr      : in  std_logic_vector(11 downto 0) := (others => '0');
+	rom_wdata      : in  std_logic_vector(7 downto 0) := (others => '0');
 	
 	audio_out      : out signed(9 downto 0)
 );
@@ -434,12 +439,15 @@ sum_out <= to_signed( 32767,16) when sum_out_ext >  32767 else
 			  sum_out_ext(15 downto 0);
 			  
 
--- sp0256-al2 prom (decoded)
-sp0256_al2_decoded : entity work.sp0256_al2_decoded
+-- sp0256-al2 prom (decoded): from the SD card
+rom : entity work.sp0256_rom
 port map(
  clk  => clock,
  addr => rom_addr,
- data => rom_do  
+ data => rom_do,
+ we    => rom_we,
+ waddr => rom_waddr,
+ wdata => rom_wdata
 );
 
 
