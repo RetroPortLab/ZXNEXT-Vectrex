@@ -15,6 +15,7 @@ void osd_item(int line, const char *icon, const char *label, const char *value, 
 void osd_scrollbar(int first_line, int lines, int top, int shown, int total);
 void osd_update(void);
 void osd_show(int on);
+void osd_rotate(int turn);                             // 0 upright, 1 for a screen turned left, 2 right
 int  osd_visible(void);
 
 #endif

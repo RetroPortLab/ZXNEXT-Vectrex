@@ -4,6 +4,7 @@ The GCE Vectrex, the console with its own vector screen, for the ZX Spectrum Nex
 
 ## What's new
 
+- 0.5: with the picture turned for a screen stood on its side (Picture > Turned), the menu turns with it.
 - 0.4: VecVoice's speech ROM now comes from your SD card, like the BIOS. It is no longer in the download.
 - 0.3: the picture can be moved, on HDMI and on 15 kHz RGB. A picture of the Vectrex on the Next's cores screen.
 - 0.1: the first version. Not yet tested on a Next.

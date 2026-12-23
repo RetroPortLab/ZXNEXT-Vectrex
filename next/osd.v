@@ -45,6 +45,16 @@ reg [21:0] osd_t;
 reg [21:0] osd_w;
 
 reg  [1:0] rot = 0;
+// NEXTVectrex 0.5: the menu turned with the picture (rot[0]; rot[1] which
+// way).  MiSTer's sizes for it were for a picture turned after the OSD;
+// here the OSD's dot keeps its shape, turned: where the upright one is 2
+// across and 3 down (720p) the turned one is 3 across and 2 down, and at
+// 480p and 15 kHz 2 across and 1 down.  A 240-line picture has no room
+// for 256 rows: it leaves out the empty eighth column of every other
+// character, which makes 240.
+reg        wide = 0;                 // 1024 or more across (720p)
+reg        squeeze = 0;              // turned, with fewer than 256 lines: 240 rows, without the
+                                     // empty last column of every other character
 
 // AmigaNext: colours per text line (16 lines).  Command 0x60 then 48 bytes:
 // 16 text colours, 16 background colours (both RRRGGGBB), then 16 flag
@@ -134,7 +144,9 @@ always @(posedge clk_video) begin : vfix_blk2
 	if(~deD && de_in) cnt <= 0;
 
 	if(deD && ~de_in) begin
-		pixsz  <= (((cnt+1'b1) >> (9-rot[0])) > 1) ? (((cnt+1'b1) >> (9-rot[0])) - 1'd1) : 22'd0;
+		wide   <= (cnt + 1'b1) >= 22'd1024;
+		if (rot[0]) pixsz <= (cnt + 1'b1) >= 22'd1024 ? 22'd2 : 22'd1;
+		else pixsz  <= (((cnt+1'b1) >> 9) > 1) ? (((cnt+1'b1) >> 9) - 1'd1) : 22'd0;
 		pixcnt <= 0;
 	end
 end
@@ -229,7 +241,17 @@ always @(posedge clk_video) begin : vfix_blk3
 					if(~osd_enable) osd_en <= 0;
 
 					half <= 0;
-					if(v_cnt_h) begin
+					squeeze <= 0;
+					if(rot[0] && !info) begin
+						// turned: 256 rows, a line each, or two at 720p
+						multiscan <= wide ? 3'd1 : 3'd0;
+						if (!wide && v_cnt < 22'd258) begin
+							squeeze <= 1;
+							v_osd_start <= v_cnt > 22'd241 ? (v_cnt - 22'd240) >> 1 : 22'd1;
+						end
+						else v_osd_start <= wide ? v_osd_start_2 : v_osd_start_1;
+					end
+					else if(v_cnt_h) begin
 						multiscan <= 0;
 						v_osd_start <= info ? v_info_start_h : v_osd_start_h;
 						half <= 1;
@@ -261,17 +283,19 @@ always @(posedge clk_video) begin : vfix_blk3
 			if(osd_div == multiscan) begin
 				osd_div <= 0;
 				if(~osd_vcnt[10]) osd_vcnt <= osd_vcnt + 1'd1 + half;
+				if(squeeze && osd_vcnt[3:0] == (rot[1] ? 4'd15 : 4'd14)) osd_vcnt <= osd_vcnt + 2'd2;
 				if(osd_vcnt == 'b100010011111 && ~info) osd_vcnt <= 0;
 			end
 			if(v_osd_start == v_cnt) begin
 				{osd_div,osd_vcnt} <= 0;
+				if(squeeze) osd_vcnt <= {21'd0, rot[1]};
 				if(info && rot == 3) osd_vcnt <= 22'd256-infow;
 				else if(OSD_HDR && !rot) osd_vcnt <= {~info, 3'b000, ~info, 7'b0000000};
 			end
 		end
 
 		osd_byte  <= osd_buffer[rot[0] ? ({osd_hcnt2[6:3], osd_vcnt[7:0]} ^ { {4{~rot[1]}}, {8{rot[1]}} }) : {osd_vcnt[7:3], osd_hcnt[7:0]}];
-		osd_line  <= osd_vcnt[6:3];
+		osd_line  <= rot[0] ? (osd_hcnt2[6:3] ^ {4{~rot[1]}}) : osd_vcnt[6:3];
 		osd_pixel <= osd_byte[rot[0] ? ((osd_hcnt2[2:0]-1'd1) ^ {3{~rot[1]}}) : osd_vcnt[2:0]];
 		pix_fg    <= line_fg[osd_line];
 		pix_bg    <= line_bg[osd_line];

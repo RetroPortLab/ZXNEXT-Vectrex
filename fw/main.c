@@ -170,6 +170,7 @@ static void core_write(void)
 	uint32_t c = cfg_shadow & (CC_RUN | CC_COLD);
 	c |= CC_LOWPASS(lowpass) | CC_VLEVEL(voice_lvl) | CC_DARK(dark) | CC_BRIGHT(bright) | CC_TRAILS(trails) |
 	     CC_GLOW(glow) | CC_COLOUR(colour) | CC_TURN(turn);
+	osd_rotate(turn);            // the menu turns with the picture
 	if (bios1)       c |= CC_BIOS1;
 	if (voice && voice_ok) c |= CC_VOICE;
 	if (ease)        c |= CC_EASE;

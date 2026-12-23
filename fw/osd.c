@@ -156,10 +156,28 @@ void osd_update(void)
 	dirty = 0;
 }
 
+// the menu turned with the picture: 0 upright, 1 for a screen turned to the
+// left, 2 to the right (osd.v's rot is the enable command's fifth byte)
+static uint8_t turned;
+static void send_show(void)
+{
+	EnableOsd();
+	spi8(OSD_CMD_ENABLE);
+	for (int i = 0; i < 4; i++) spi8(0);
+	spi8(turned == 1 ? 3 : turned == 2 ? 1 : 0);
+	DisableOsd();
+}
+void osd_rotate(int turn)
+{
+	if (turn == turned) return;
+	turned = turn;
+	if (visible) send_show();
+}
+
 void osd_show(int on)
 {
 	visible = on;
-	spi_osd_cmd(on ? OSD_CMD_ENABLE : OSD_CMD_DISABLE);
+	if (on) send_show(); else spi_osd_cmd(OSD_CMD_DISABLE);
 }
 
 int osd_visible(void) { return visible; }
